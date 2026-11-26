@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="도파 ATM">
+<meta name="theme-color" content="#0a2a5e">
+<title>도파 ATM</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root {
+    --bg: #0a2a5e;
+    --bg2: #0f3b80;
+    --panel: #ffffff;
+    --ink: #0d1b33;
+    --muted: #5b6b85;
+    --accent: #ffcc1a;
+    --btn: #1d5fd1;
+    --btn-hi: #2a72f0;
+    --ok: #1fa463;
+    --err: #e0373d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #05142e;
+    color: var(--ink);
+    font-family: "Pretendard Variable", Pretendard, -apple-system, system-ui, sans-serif;
+    overflow: hidden;
+    user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .machine {
+    position: fixed; inset: 0;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    display: flex; flex-direction: column;
+  }
+  .screen-frame {
+    flex: 1; min-height: 0;
+    border-radius: 22px;
+    background: linear-gradient(160deg, var(--bg2), var(--bg) 70%);
+    box-shadow: inset 0 0 0 6px #021029, inset 0 0 60px rgba(0,0,0,.45);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    color: #fff;
+  }
+  header.bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 28px;
+    background: rgba(0,0,0,.18);
+    font-weight: 700;
+  }
+  .bank { display: flex; align-items: center; gap: 12px; font-size: 22px; letter-spacing: -.02em; }
+  .bank .logo {
+    width: 38px; height: 38px; border-radius: 10px; background: var(--accent); color: var(--bg);
+    display: grid; place-items: center; font-weight: 900; font-size: 22px;
+  }
+  .clock { font-variant-numeric: tabular-nums; font-size: 18px; opacity: .85; }
+  main { flex: 1; min-height: 0; position: relative; }
+  .view {
+    position: absolute; inset: 0;
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px 32px; text-align: center;
+    animation: in .28s ease-out;
+  }
+  .view.on { display: flex; }
+  @keyframes in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  h1 { font-size: clamp(26px, 3.6vw, 42px); margin: 0 0 8px; letter-spacing: -.03em; }
+  .sub { font-size: clamp(16px, 1.9vw, 22px); color: #c9d8f5; margin: 0 0 28px; }
+  .menu {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+    width: min(880px, 100%);
+  }
+  .menu button, .amounts button {
+    font: inherit; color: #fff; cursor: pointer;
+    background: linear-gradient(180deg, var(--btn-hi), var(--btn));
+    border: 0; border-radius: 18px;
+    box-shadow: 0 6px 0 #0b3b8c, 0 10px 24px rgba(0,0,0,.3);
+    padding: 26px 24px; min-height: 120px;
+    display: flex; align-items: center; gap: 18px; text-align: left;
+    transition: transform .08s, box-shadow .08s;
+  }
+  .menu button:active, .menu button.press, .amounts button:active, .amounts button.press {
+    transform: translateY(4px); box-shadow: 0 2px 0 #0b3b8c, 0 4px 10px rgba(0,0,0,.3);
+  }
+  .menu .ico { font-size: 44px; line-height: 1; }
+  .menu .t { font-size: clamp(22px, 2.8vw, 32px); font-weight: 800; letter-spacing: -.02em; }
+  .menu .d { font-size: 15px; color: #cfe0ff; margin-top: 4px; font-weight: 500; }
+  .key {
+    margin-left: auto; align-self: flex-start;
+    min-width: 32px; height: 32px; padding: 0 8px; border-radius: 8px;
+    background: rgba(255,255,255,.18); font-size: 16px; font-weight: 800;
+    display: grid; place-items: center;
+  }
+  .hint { margin-top: 26px; font-size: 15px; color: #9fb6e0; }
+  .hint kbd {
+    font: inherit; font-weight: 700; color: #fff;
+    background: rgba(255,255,255,.14); border-radius: 6px; padding: 2px 8px;
+  }
+
+  /* PIN */
+  .pin-box { display: flex; gap: 18px; margin: 6px 0 18px; }
+  .pin-box span {
+    width: 74px; height: 88px; border-radius: 16px;
+    background: #fff; color: var(--ink);
+    display: grid; place-items: center; font-size: 44px;
+    box-shadow: inset 0 -4px 0 #d6deea;
+    transition: transform .1s;
+  }
+  .pin-box span.cur { outline: 4px solid var(--accent); }
+  .pin-box span.filled { transform: scale(1.04); }
+  .pin-box.shake { animation: shake .4s; }
+  @keyframes shake { 20%,60% { transform: translateX(-12px); } 40%,80% { transform: translateX(12px); } }
+  .msg { min-height: 30px; font-size: 20px; font-weight: 700; }
+  .msg.err { color: #ffb3b5; }
+  .msg.ok { color: #9ff0c4; }
+
+  .field {
+    min-width: min(520px, 90%);
+    background: #fff; color: var(--ink);
+    border-radius: 16px; padding: 18px 26px;
+    font-size: clamp(30px, 4vw, 46px); font-weight: 800; letter-spacing: .02em;
+    font-variant-numeric: tabular-nums;
+    box-shadow: inset 0 -4px 0 #d6deea; min-height: 84px;
+    display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  }
+  .field .ph { color: #a7b2c4; font-weight: 600; font-size: .6em; margin-right: auto; }
+  .field .caret { width: 3px; height: 1em; background: var(--btn); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .amounts {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+    width: min(880px, 100%);
+  }
+  .amounts button { min-height: 88px; justify-content: center; font-size: clamp(20px, 2.4vw, 28px); font-weight: 800; position: relative; }
+  .amounts .key { position: absolute; top: 10px; left: 10px; margin: 0; }
+
+  .actions { display: flex; gap: 16px; margin-top: 26px; }
+  .act {
+    font: inherit; font-size: 20px; font-weight: 800; cursor: pointer;
+    border: 0; border-radius: 14px; padding: 16px 34px;
+    background: rgba(255,255,255,.16); color: #fff;
+  }
+  .act.go { background: var(--accent); color: var(--bg); }
+
+  .receipt {
+    background: #fff; color: var(--ink); border-radius: 18px;
+    padding: 24px 34px; min-width: min(520px, 90%); text-align: left;
+    box-shadow: 0 16px 40px rgba(0,0,0,.35);
+  }
+  .receipt .row { display: flex; justify-content: space-between; gap: 24px; padding: 10px 0; font-size: 20px; border-bottom: 1px dashed #d3dbe8; }
+  .receipt .row:last-child { border: 0; }
+  .receipt .row b { font-variant-numeric: tabular-nums; }
+  .receipt .big { font-size: 34px; color: var(--btn); }
+
+  .spinner {
+    width: 72px; height: 72px; border-radius: 50%;
+    border: 8px solid rgba(255,255,255,.2); border-top-color: var(--accent);
+    animation: spin 0.9s linear infinite; margin-bottom: 26px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* cash slot */
+  .slot-wrap { position: relative; width: 420px; max-width: 80%; height: 190px; margin-bottom: 14px; }
+  .slot {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 34px; border-radius: 10px;
+    background: #021029; box-shadow: inset 0 6px 10px rgba(0,0,0,.8), 0 0 0 4px #33507f;
+  }
+  .bill {
+    position: absolute; left: 50%; bottom: 14px; width: 300px; height: 140px; margin-left: -150px;
+    border-radius: 8px;
+    background:
+      radial-gradient(circle at 78% 50%, rgba(255,255,255,.55) 0 28px, transparent 29px),
+      linear-gradient(135deg, #f3c24c, #e3a62a);
+    border: 3px solid #b9821a;
+    display: flex; align-items: center; padding-left: 22px;
+    font-size: 30px; font-weight: 900; color: #6e4a07;
+    transform: translateY(150px); opacity: 0;
+  }
+  .view.on .bill { animation: out 1s cubic-bezier(.2,.8,.3,1) forwards; }
+  .view.on .bill:nth-child(2) { animation-delay: .25s; }
+  .view.on .bill:nth-child(3) { animation-delay: .5s; }
+  .bill:nth-child(2) { transform: translateY(150px) rotate(-3deg); }
+  .bill:nth-child(3) { transform: translateY(150px) rotate(3deg); }
+  @keyframes out { to { opacity: 1; transform: translateY(var(--y, 0)) rotate(var(--r, 0deg)); } }
+  .bill:nth-child(1) { --y: 0px; }
+  .bill:nth-child(2) { --y: -10px; --r: -3deg; }
+  .bill:nth-child(3) { --y: -20px; --r: 3deg; }
+
+  .lock-ico { font-size: 86px; margin-bottom: 10px; }
+  .count { margin-top: 18px; color: #9fb6e0; font-size: 16px; }
+
+  footer.bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 28px; background: rgba(0,0,0,.18); font-size: 15px; color: #a9bfe6;
+  }
+  footer .cancel {
+    font: inherit; font-weight: 800; font-size: 17px; cursor: pointer;
+    background: var(--err); color: #fff; border: 0; border-radius: 12px; padding: 10px 22px;
+  }
+  footer .cancel[hidden] { display: none; }
+
+  /* keyboard capture input, kept off-screen */
+  #cap { position: fixed; left: -9999px; top: 0; opacity: 0; width: 1px; height: 1px; }
+
+  @media (max-width: 700px) {
+    .menu, .amounts { grid-template-columns: 1fr; }
+    .menu button { min-height: 86px; padding: 18px; }
+    .pin-box span { width: 58px; height: 70px; font-size: 34px; }
+    header.bar, footer.bar { padding: 12px 16px; }
+  }
+  @media (max-height: 620px) {
+    .menu button { min-height: 80px; padding: 14px 20px; }
+    .sub { margin-bottom: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="machine">
+  <div class="screen-frame">
+    <header class="bar">
+      <div class="bank"><div class="logo">#</div>도파은행 ATM</div>
+      <div class="clock" id="clock"></div>
+    </header>
+
+    <main>
+      <!-- 처음 화면 -->
+      <section class="view on" id="v-home">
+        <h1>원하시는 거래를 선택하세요</h1>
+        <p class="sub">화면을 누르거나 키보드 숫자를 누르세요</p>
+        <div class="menu">
+          <button data-go="withdraw"><span class="ico">💵</span><span><div class="t">현금 인출</div><div class="d">돈을 찾아요</div></span><span class="key">1</span></button>
+          <button data-go="transfer"><span class="ico">📤</span><span><div class="t">송금 · 이체</div><div class="d">다른 계좌로 보내요</div></span><span class="key">2</span></button>
+          <button data-go="balance"><span class="ico">🧾</span><span><div class="t">잔액 조회</div><div class="d">남은 돈을 확인해요</div></span><span class="key">3</span></button>
+          <button data-go="deposit"><span class="ico">📥</span><span><div class="t">입금</div><div class="d">돈을 넣어요</div></span><span class="key">4</span></button>
+        </div>
+      </section>
+
+      <!-- 비밀번호 -->
+      <section class="view" id="v-pin">
+        <h1>비밀번호를 입력하세요</h1>
+        <p class="sub" id="pin-sub">비밀번호 4자리를 누른 뒤 <b>Enter</b></p>
+        <div class="pin-box" id="pin-box"><span></span><span></span><span></span><span></span></div>
+        <div class="msg" id="pin-msg"></div>
+        <div class="hint"><kbd>⌫</kbd> 지우기 · <kbd>Enter</kbd> 확인 · <kbd>Esc</kbd> 취소</div>
+      </section>
+
+      <!-- 금액 선택 -->
+      <section class="view" id="v-amount">
+        <h1 id="amount-title">인출할 금액을 선택하세요</h1>
+        <p class="sub" id="amount-sub">버튼 또는 키보드 숫자 1~6</p>
+        <div class="amounts" id="amounts"></div>
+      </section>
+
+      <!-- 숫자 직접 입력 (금액 / 계좌번호) -->
+      <section class="view" id="v-input">
+        <h1 id="input-title"></h1>
+        <p class="sub" id="input-sub"></p>
+        <div class="field" id="input-field"></div>
+        <div class="msg" id="input-msg"></div>
+        <div class="actions">
+          <button class="act" data-act="back">정정</button>
+          <button class="act go" data-act="ok">확인</button>
+        </div>
+        <div class="hint"><kbd>⌫</kbd> 지우기 · <kbd>Enter</kbd> 확인 · <kbd>Esc</kbd> 취소</div>
+      </section>
+
+      <!-- 확인 -->
+      <section class="view" id="v-confirm">
+        <h1 id="confirm-title">거래 내용을 확인하세요</h1>
+        <p class="sub">맞으면 <b>Enter</b>, 아니면 <b>Esc</b></p>
+        <div class="receipt" id="confirm-rows"></div>
+        <div class="actions">
+          <button class="act" data-act="cancel">취소</button>
+          <button class="act go" data-act="ok">확인</button>
+        </div>
+      </section>
+
+      <!-- 처리 중 -->
+      <section class="view" id="v-wait">
+        <div class="spinner"></div>
+        <h1 id="wait-title">처리 중입니다</h1>
+        <p class="sub">잠시만 기다려 주세요</p>
+      </section>
+
+      <!-- 현금 나옴 -->
+      <section class="view" id="v-cash">
+        <div class="slot-wrap">
+          <div class="bill">50000</div><div class="bill">50000</div><div class="bill">50000</div>
+          <div class="slot"></div>
+        </div>
+        <h1>현금을 받으세요</h1>
+        <p class="sub" id="cash-sub"></p>
+        <div class="hint">아무 키나 누르면 처음 화면으로</div>
+      </section>
+
+      <!-- 결과 -->
+      <section class="view" id="v-done">
+        <div class="lock-ico" id="done-ico">✅</div>
+        <h1 id="done-title"></h1>
+        <div class="receipt" id="done-rows"></div>
+        <div class="count" id="done-count"></div>
+      </section>
+
+      <!-- 잠김 -->
+      <section class="view" id="v-lock">
+        <div class="lock-ico">🔒</div>
+        <h1>비밀번호 3회 오류</h1>
+        <p class="sub">카드 사용이 정지되었습니다.<br>가까운 영업점에 문의하세요.</p>
+        <div class="count" id="lock-count"></div>
+      </section>
+    </main>
+
+    <footer class="bar">
+      <span id="foot-msg">카드를 넣고 거래를 선택하세요</span>
+      <button class="cancel" id="cancel" hidden>취소 (Esc)</button>
+    </footer>
+  </div>
+</div>
+
+<input id="cap" type="text" inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-hidden="true">
+
+<script>
+(() => {
+  // 비밀번호: 기본 1234, 주소 뒤에 ?pin=0000 처럼 붙이면 바뀜
+  const qs = new URLSearchParams(location.search);
+  const PIN = /^\d{4}$/.test(qs.get('pin') || '') ? qs.get('pin') : '1234';
+  const MAX_TRIES = 3;
+  const IDLE_MS = 60000;
+
+  const state = { mode: null, tries: 0, balance: 1234500, amount: 0, account: '', pin: '', input: '' };
+  let view = 'home', inputCfg = null, timers = [], idle;
+
+  const $ = (s) => document.querySelector(s);
+  const won = (n) => n.toLocaleString('ko-KR') + '원';
+  const LABEL = { withdraw: '현금 인출', transfer: '송금 · 이체', balance: '잔액 조회', deposit: '입금' };
+
+  // ---- 소리 ----
+  let ac;
+  function beep(f = 880, d = 0.07, type = 'square', vol = 0.06) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(vol, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d);
+      o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+    } catch (e) {}
+  }
+  const errBeep = () => { beep(220, .18, 'sawtooth'); setTimeout(() => beep(180, .25, 'sawtooth'), 200); };
+  const okBeep = () => { beep(988, .08); setTimeout(() => beep(1319, .12), 90); };
+
+  // ---- 화면 전환 ----
+  function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+  function show(name) {
+    timers.forEach(clearTimeout); timers = [];
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + name));
+    view = name;
+    $('#cancel').hidden = ['home', 'wait', 'cash', 'done', 'lock'].includes(name);
+    const foot = {
+      home: '카드를 넣고 거래를 선택하세요',
+      pin: '비밀번호는 다른 사람이 보지 않게 입력하세요',
+    }[name];
+    $('#foot-msg').textContent = foot || (state.mode ? LABEL[state.mode] + ' 진행 중' : '');
+    focusCap(); resetIdle();
+  }
+  function home() {
+    Object.assign(state, { mode: null, amount: 0, account: '', pin: '', input: '' });
+    show('home');
+  }
+
+  // ---- 비밀번호 ----
+  function startPin(mode) {
+    state.mode = mode; state.pin = '';
+    $('#pin-msg').textContent = ''; $('#pin-msg').className = 'msg';
+    $('#pin-sub').innerHTML = `<b>${LABEL[mode]}</b> · 비밀번호 4자리를 누른 뒤 <b>Enter</b>`;
+    drawPin(); show('pin');
+  }
+  function drawPin() {
+    [...$('#pin-box').children].forEach((s, i) => {
+      s.textContent = i < state.pin.length ? '●' : '';
+      s.classList.toggle('filled', i < state.pin.length);
+      s.classList.toggle('cur', i === state.pin.length);
+    });
+  }
+  function checkPin() {
+    if (state.pin.length < 4) {
+      $('#pin-msg').textContent = '비밀번호 4자리를 모두 입력하세요'; $('#pin-msg').className = 'msg err';
+      errBeep(); return;
+    }
+    if (state.pin === PIN) {
+      state.tries = 0;
+      $('#pin-msg').textContent = '확인되었습니다'; $('#pin-msg').className = 'msg ok';
+      okBeep();
+      later(afterPin, 600);
+      return;
+    }
+    state.tries++;
+    state.pin = ''; drawPin();
+    const box = $('#pin-box'); box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+    errBeep();
+    if (state.tries >= MAX_TRIES) { lock(); return; }
+    $('#pin-msg').textContent = `비밀번호가 틀렸습니다 (${state.tries}/${MAX_TRIES}회)`;
+    $('#pin-msg').className = 'msg err';
+  }
+  function lock() {
+    show('lock');
+    countdown('#lock-count', 8, () => { state.tries = 0; home(); });
+  }
+  function countdown(sel, sec, done) {
+    const tick = () => {
+      $(sel).textContent = `${sec}초 뒤 처음 화면으로 돌아갑니다`;
+      if (sec-- <= 0) return done();
+      later(tick, 1000);
+    };
+    tick();
+  }
+
+  function afterPin() {
+    const m = state.mode;
+    if (m === 'withdraw') amountPicker('인출할 금액을 선택하세요');
+    else if (m === 'deposit') amountPicker('입금할 금액을 선택하세요');
+    else if (m === 'transfer') askNumber({
+      title: '받는 분 계좌번호를 입력하세요', sub: '숫자만 입력 (10~14자리)', ph: '계좌번호',
+      max: 14, fmt: (v) => v, check: (v) => v.length >= 10 || '계좌번호를 10자리 이상 입력하세요',
+      ok: (v) => { state.account = v; amountPicker('보낼 금액을 선택하세요'); },
+    });
+    else if (m === 'balance') wait('조회 중입니다', () => done('🧾', '잔액 조회', [
+      ['계좌', '도파은행 123-456-789012'],
+      ['현재 잔액', won(state.balance), true],
+    ]));
+  }
+
+  // ---- 금액 ----
+  const PRESETS = [10000, 30000, 50000, 100000, 300000];
+  function amountPicker(title) {
+    $('#amount-title').textContent = title;
+    $('#amount-sub').textContent = '버튼 또는 키보드 숫자 1~6 · 잔액 ' + won(state.balance);
+    const box = $('#amounts'); box.innerHTML = '';
+    PRESETS.forEach((a, i) => box.appendChild(amountBtn(i + 1, (a / 10000) + '만원', () => pickAmount(a))));
+    box.appendChild(amountBtn(6, '직접 입력', () => askNumber({
+      title: '금액을 입력하세요', sub: '만원 단위로 입력 (예: 70000)', ph: '금액',
+      max: 8, fmt: (v) => v ? Number(v).toLocaleString('ko-KR') + ' 원' : '',
+      check: (v) => {
+        const n = Number(v);
+        if (!n) return '금액을 입력하세요';
+        if (n % 10000) return '만원 단위로만 가능합니다';
+        return true;
+      },
+      ok: (v) => pickAmount(Number(v)),
+    })));
+    show('amount');
+  }
+  function amountBtn(k, text, fn) {
+    const b = document.createElement('button');
+    b.innerHTML = `<span class="key">${k}</span>${text}`;
+    b.onclick = () => { beep(); fn(); };
+    b.dataset.k = k;
+    return b;
+  }
+  function pickAmount(a) {
+    const m = state.mode;
+    if (m !== 'deposit' && a > state.balance) {
+      errBeep();
+      $('#amount-sub').innerHTML = `<span style="color:#ffb3b5;font-weight:800">잔액이 부족합니다 (잔액 ${won(state.balance)})</span>`;
+      if (view !== 'amount') show('amount');
+      return;
+    }
+    state.amount = a;
+    const rows = [['거래', LABEL[m]], ['금액', won(a), true]];
+    if (m === 'transfer') rows.splice(1, 0, ['받는 계좌', fmtAcct(state.account)]);
+    if (m !== 'deposit') rows.push(['수수료', '0원']);
+    confirm(rows);
+  }
+  const fmtAcct = (v) => v.replace(/^(\d{3})(\d{3})(\d+)$/, '$1-$2-$3');
+
+  // ---- 숫자 입력 ----
+  function askNumber(cfg) {
+    inputCfg = cfg; state.input = '';
+    $('#input-title').textContent = cfg.title;
+    $('#input-sub').textContent = cfg.sub;
+    $('#input-msg').textContent = '';
+    drawInput(); show('input');
+  }
+  function drawInput() {
+    const v = state.input, f = $('#input-field');
+    f.innerHTML = v ? `<span>${inputCfg.fmt(v)}</span><span class="caret"></span>` : `<span class="ph">${inputCfg.ph}</span><span class="caret"></span>`;
+  }
+  function submitInput() {
+    const r = inputCfg.check(state.input);
+    if (r !== true) { $('#input-msg').textContent = r; $('#input-msg').className = 'msg err'; errBeep(); return; }
+    beep(); inputCfg.ok(state.input);
+  }
+
+  // ---- 확인 / 처리 / 결과 ----
+  function rowsHtml(rows) {
+    return rows.map(([k, v, big]) => `<div class="row"><span>${k}</span><b class="${big ? 'big' : ''}">${v}</b></div>`).join('');
+  }
+  function confirm(rows) { $('#confirm-rows').innerHTML = rowsHtml(rows); show('confirm'); }
+  function wait(title, then) { $('#wait-title').textContent = title; show('wait'); later(then, 1600); }
+  function done(ico, title, rows) {
+    $('#done-ico').textContent = ico; $('#done-title').textContent = title;
+    $('#done-rows').innerHTML = rowsHtml(rows);
+    okBeep(); show('done');
+    countdown('#done-count', 8, home);
+  }
+  function commit() {
+    const { mode: m, amount: a } = state;
+    if (m === 'withdraw') wait('현금을 세고 있습니다', () => {
+      state.balance -= a;
+      $('#cash-sub').textContent = `${won(a)} · 남은 잔액 ${won(state.balance)}`;
+      show('cash');
+      for (let i = 0; i < 6; i++) later(() => beep(140 + (i % 2) * 40, .09, 'square', .05), 300 + i * 110);
+      later(okBeep, 1300);
+      later(home, 12000);
+    });
+    else if (m === 'transfer') wait('송금 중입니다', () => {
+      state.balance -= a;
+      done('📤', '송금이 완료되었습니다', [['받는 계좌', fmtAcct(state.account)], ['보낸 금액', won(a), true], ['남은 잔액', won(state.balance)]]);
+    });
+    else if (m === 'deposit') wait('현금을 확인하고 있습니다', () => {
+      state.balance += a;
+      done('📥', '입금이 완료되었습니다', [['입금액', won(a), true], ['잔액', won(state.balance)]]);
+    });
+  }
+
+  // ---- 키보드 ----
+  function onKey(key) {
+    resetIdle();
+    if (key === 'Escape') { if (!$('#cancel').hidden) { beep(440); home(); } return; }
+    const digit = /^[0-9]$/.test(key) ? key : null;
+    const enter = key === 'Enter';
+    const back = key === 'Backspace' || key === 'Delete';
+
+    if (view === 'home') {
+      const b = digit && document.querySelectorAll('#v-home .menu button')[Number(digit) - 1];
+      if (b) press(b);
+    } else if (view === 'pin') {
+      if (digit && state.pin.length < 4) { state.pin += digit; beep(); drawPin(); $('#pin-msg').textContent = ''; }
+      else if (back && state.pin) { state.pin = state.pin.slice(0, -1); beep(660); drawPin(); }
+      else if (enter) checkPin();
+    } else if (view === 'amount') {
+      const b = digit && $(`#amounts button[data-k="${digit}"]`);
+      if (b) press(b);
+    } else if (view === 'input') {
+      if (digit && state.input.length < inputCfg.max && !(digit === '0' && !state.input && inputCfg.ph === '금액')) {
+        state.input += digit; beep(); drawInput(); $('#input-msg').textContent = '';
+      } else if (back && state.input) { state.input = state.input.slice(0, -1); beep(660); drawInput(); }
+      else if (enter) submitInput();
+    } else if (view === 'confirm') {
+      if (enter) { beep(); commit(); }
+    } else if (view === 'cash' || view === 'done') {
+      home();
+    }
+  }
+  function press(b) { b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); b.click(); }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (['Enter', 'Escape', 'Backspace', 'Delete', ' '].includes(e.key) || /^[0-9]$/.test(e.key)) e.preventDefault();
+    onKey(e.key);
+  });
+
+  // 아이패드에서 하드웨어 키보드 입력을 놓치지 않도록 보이지 않는 입력칸에 포커스 유지
+  const cap = $('#cap');
+  function focusCap() { try { cap.focus({ preventScroll: true }); } catch (e) {} }
+  cap.addEventListener('input', () => { cap.value = ''; });
+  document.addEventListener('pointerdown', () => setTimeout(focusCap, 0));
+
+  // ---- 버튼 ----
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { beep(); startPin(b.dataset.go); }));
+  document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
+    const a = b.dataset.act;
+    if (a === 'cancel') { beep(440); home(); }
+    else if (a === 'back') { state.input = ''; drawInput(); beep(660); }
+    else if (a === 'ok') onKey('Enter');
+  }));
+  $('#cancel').addEventListener('click', () => { beep(440); home(); });
+  document.querySelectorAll('#v-cash, #v-done').forEach(v => v.addEventListener('click', home));
+
+  // ---- 시계 / 자동 복귀 ----
+  function clock() {
+    const d = new Date();
+    $('#clock').textContent = d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' }) + ' ' +
+      d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+  clock(); setInterval(clock, 10000);
+  function resetIdle() { clearTimeout(idle); idle = setTimeout(() => { if (view !== 'home') home(); }, IDLE_MS); }
+
+  show('home');
+})();
+</script>
+</body>
+</html>
